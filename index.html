@@ -132,6 +132,7 @@
     <div class="tabs">
         <button class="tab-btn active" onclick="openTab('RegTab')">ලියාපදිංචිය (Reg)</button>
         <button class="tab-btn" onclick="openTab('EntryTab')">දෛනික දත්ත (Entry)</button>
+        <button class="tab-btn" onclick="openTab('DonateHomeTab')">පරිත්‍යාග / ගෘහ (Donate & Home)</button>
         <button class="tab-btn" onclick="openTab('LedgerTab')">ගිණුම් වාර්තා (Ledger)</button>
         <button class="tab-btn" onclick="openTab('ReturnTab')">ප්‍රතික්ෂේපිත (Returns)</button>
         <button class="tab-btn" onclick="openTab('MonthTab')">දෛනික එකතුව (Day-by-Day)</button>
@@ -171,7 +172,7 @@
         <h2 id="entryTitle">දෛනික දත්ත ඇතුලත් කිරීම (Add / Edit Entry)</h2>
         <input type="hidden" id="editTransId">
         <div class="form-grid">
-            <div class="form-group"><label>දිනය (Date)</label><input type="date" id="entryDate"></div>
+            <div class="form-group"><label>දිනය (Date)</label><input type="date" id="entryDate" onchange="checkDuplicateEntryWarning()"></div>
             <div class="form-group"><label>වර්ෂය (Year)</label><select id="entryYear"></select></div>
             <div class="form-group">
                 <label>කාණ්ඩය (Batch Number)</label>
@@ -184,6 +185,7 @@
             <div class="form-group"><label>පාර්ශවය (Party)</label><select id="entryParty" onchange="loadPartyPrices()"></select></div>
         </div>
         <div class="summary-card" id="entryTypeBanner">විකුණුම් දත්ත (Sales Entry)</div>
+        <div id="duplicateEntryWarning" class="summary-card summary-danger" style="display:none; color:var(--danger); margin-bottom:15px;"></div>
         <div style="overflow-x:auto;">
             <table>
                 <thead><tr><th>වර්ගය (Type)</th><th>ප්‍රමාණය (Qty)</th><th>මිල (Unit Price)</th><th>එකතුව (Total Rs)</th></tr></thead>
@@ -206,6 +208,94 @@
         <div style="margin-top:10px;">
             <button class="btn btn-success" id="saveEntryBtn" onclick="saveEntry()">දත්ත සුරකින්න (Save Entry)</button>
             <button class="btn btn-danger" id="cancelEditBtn" style="display:none;" onclick="resetEntryForm()">අවලංගු කරන්න (Cancel Edit)</button>
+        </div>
+    </div>
+
+    <!-- 2B. Donate & Home Used Tab -->
+    <div id="DonateHomeTab" class="tab-content">
+        <h2>පරිත්‍යාග සහ ගෘහ භාවිතය (Donate & Home Used)</h2>
+        <div class="summary-card summary-warn" style="margin-bottom:15px;">
+            මෙහි ඇතුලත් කරන පරිත්‍යාග (Donate) සහ ගෘහ භාවිතය (Home Used) පැකට් ගණන මුළු හතු පැකට් එකතුවට පමණක් එකතු වන අතර, බිල්පත් හෝ ආදායම් මුදල් එකතුවට එකතු නොවේ.
+        </div>
+
+        <div class="form-grid" style="background:#f1f5f9; padding:15px; border-radius:5px; margin-bottom:15px; border:1px solid #cbd5e1;">
+            <div class="form-group"><label>පෙරහන: වර්ෂය (Filter Year)</label><select id="dhYearF" onchange="renderDonateHome()"></select></div>
+            <div class="form-group">
+                <label>පෙරහන: කාණ්ඩය (Filter Batch)</label>
+                <select id="dhBatchF" onchange="renderDonateHome()">
+                    <option value="">All (සියලුම)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>පෙරහන: වර්ගය (Usage Type)</label>
+                <select id="dhTypeF" onchange="renderDonateHome()">
+                    <option value="">All (සියලුම)</option>
+                    <option value="donate">පරිත්‍යාග (Donate)</option>
+                    <option value="home">ගෘහ භාවිතය (Home Used)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-grid" style="background:#f0fdf4; padding:15px; border-radius:5px; border:1px solid #bbf7d0;">
+            <input type="hidden" id="editDhId">
+            <div class="form-group">
+                <label>භාවිත වර්ගය (Usage Type)</label>
+                <select id="dhUsageType" onchange="onDhUsageTypeChange()">
+                    <option value="donate">පරිත්‍යාග (Donate)</option>
+                    <option value="home">ගෘහ භාවිතය (Home Used)</option>
+                </select>
+            </div>
+            <div class="form-group"><label>දිනය (Date)</label><input type="date" id="dhDate"></div>
+            <div class="form-group"><label>වර්ෂය (Year)</label><select id="dhYear"></select></div>
+            <div class="form-group">
+                <label>කාණ්ඩය (Batch Number)</label>
+                <input type="text" id="dhBatchList" list="batchOptions" placeholder="උදා: Batch 01">
+            </div>
+            <div class="form-group">
+                <label id="dhRecipientLabel">කාටද දුන්නේ (Recipient / Note)</label>
+                <input type="text" id="dhRecipient" placeholder="උදා: පන්සල / අසල්වැසි">
+            </div>
+            <div class="form-group">
+                <label>හතු වර්ගය (Mushroom Type)</label>
+                <select id="dhItemType" onchange="autoFillDhPrice()">
+                    <option value="Oyster">Oyster</option>
+                    <option value="Abalone">Abalone</option>
+                    <option value="Milki">Milki</option>
+                    <option value="Dry">Dry</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group"><label>පැකට් ගණන (Qty)</label><input type="number" id="dhQty" min="1" value="1" oninput="calcDhTotal()"></div>
+            <div class="form-group"><label>ඒකක මිල (Auto Unit Price Rs)</label><input type="number" id="dhPrice" min="0" value="130" oninput="calcDhTotal()"></div>
+            <div class="form-group"><label>මුළු වටිනාකම (Auto Total Rs)</label><input type="number" id="dhTotal" readonly style="font-weight:bold; color:var(--primary); background:#f9fafb;"></div>
+            <div class="form-group" style="justify-content: flex-end;">
+                <button class="btn btn-success" id="btnSaveDh" onclick="saveDonateHome()">සුරකින්න (Save)</button>
+                <button class="btn btn-danger" id="btnCancelDh" style="display:none;" onclick="resetDhForm()">අවලංගු කරන්න</button>
+            </div>
+        </div>
+
+        <div class="form-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top:15px;" id="dhSummaryCards"></div>
+
+        <button class="btn btn-excel" onclick="exportTableToCSV('dhTable', 'Donate_Home_Report.csv')">📥 Export to Excel</button>
+        <button class="btn btn-danger btn-pdf" onclick="window.print()">📄 Download PDF</button>
+        <div style="overflow-x:auto;">
+            <table id="dhTable">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Date & Batch</th>
+                        <th>Type</th>
+                        <th>Recipient / Note</th>
+                        <th>Mushroom Type</th>
+                        <th>Packets (Qty)</th>
+                        <th>Unit Price (Rs)</th>
+                        <th>Value (Rs)</th>
+                        <th class="text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot id="dhFoot"></tfoot>
+            </table>
         </div>
     </div>
 
@@ -317,6 +407,18 @@
                     <option value="">All (සියලුම)</option>
                 </select>
             </div>
+            <div class="form-group">
+                <label>පෙරහන: හතු වර්ගය (Mushroom Type)</label>
+                <select id="expMushroomF" onchange="renderExpenses()">
+                    <option value="">All (සියලුම)</option>
+                    <option value="General">පොදු (General)</option>
+                    <option value="Oyster">Oyster</option>
+                    <option value="Abalone">Abalone</option>
+                    <option value="Milki">Milki</option>
+                    <option value="Dry">Dry</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
         </div>
 
         <div class="form-grid" style="background:#eff6ff; padding:15px; border-radius:5px; border:1px solid #bfdbfe;">
@@ -326,6 +428,25 @@
             <div class="form-group">
                 <label>කාණ්ඩය (Batch Number)</label>
                 <input type="text" id="expBatchList" list="batchOptions" placeholder="උදා: Batch 01">
+            </div>
+            <div class="form-group">
+                <label>හතු වර්ගය (Mushroom Type)</label>
+                <select id="expMushroomType">
+                    <option value="General">පොදු (General / Common)</option>
+                    <option value="Oyster">Oyster</option>
+                    <option value="Abalone">Abalone</option>
+                    <option value="Milki">Milki</option>
+                    <option value="Dry">Dry</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>වියදම් වර්ගය (Category)</label>
+                <select id="expCategory" onchange="onExpCategoryChange()">
+                    <option value="Other">වෙනත් / සාමාන්‍ය (Other)</option>
+                    <option value="Pots">පොට් (Pots)</option>
+                    <option value="Seeds">බිම්මල් බීජ (Mushroom Seeds)</option>
+                </select>
             </div>
             <div class="form-group"><label>විස්තරය (Item)</label><input type="text" id="expItem" placeholder="වියදම් විස්තරය"></div>
             <div class="form-group"><label>ඒකක මිල (Rate)</label><input type="number" id="expRate" value="0" oninput="calcExp()"></div>
@@ -341,7 +462,7 @@
         <button class="btn btn-danger btn-pdf" onclick="window.print()">📄 Download PDF</button>
         <div style="overflow-x:auto;">
             <table id="expenseTable">
-                <thead><tr><th>No</th><th>Date</th><th>Batch</th><th>Description</th><th>Rate</th><th>Qty</th><th>Total (Rs)</th><th>Action</th></tr></thead>
+                <thead><tr><th>No</th><th>Date</th><th>Batch</th><th>Mushroom / Category</th><th>Description</th><th>Rate</th><th>Qty</th><th>Total (Rs)</th><th>Action</th></tr></thead>
                 <tbody></tbody>
                 <tfoot id="expenseFoot"></tfoot>
             </table>
@@ -392,6 +513,13 @@
             </div>
         </div>
         
+        <!-- Donate & Home Used Summary (Not added to sales revenue) -->
+        <div id="repDonateHomeBanner" class="summary-card summary-warn" style="margin-bottom:20px; display:flex; flex-direction:row; justify-content:space-between; flex-wrap:wrap; gap:15px; align-items:center;">
+            <div>🎁 පරිත්‍යාග (Donate): <span id="repDonateInfo" style="color:var(--primary);">0 පැකට් (Rs. 0.00)</span></div>
+            <div>🏠 ගෘහ භාවිතය (Home Used): <span id="repHomeInfo" style="color:var(--success);">0 පැකට් (Rs. 0.00)</span></div>
+            <div style="font-size:11.5px; color:#78350f; font-weight:normal;">* මෙම වටිනාකම් ආදායමට හෝ බිල්පත් වලට එකතු නොවේ (පැකට් ගණනට පමණක් එකතු වේ)</div>
+        </div>
+
         <h3 style="color:var(--primary); margin-top:10px;">විස්තරාත්මක වාර්තාව (Detailed Party Performance)</h3>
         <button class="btn btn-excel" onclick="exportTableToCSV('reportPartyTable', 'Party_Performance.csv')">📥 Export Party Table to Excel</button>
         <div style="overflow-x:auto;">
@@ -411,7 +539,7 @@
                 <h3 style="color:var(--primary); margin-top:0;">හතු වර්ග අනුව අලෙවිය <br><small style="color:#6b7280; font-size:12px;">(Shop Sales Only)</small></h3>
                 <button class="btn btn-excel" onclick="exportTableToCSV('reportTypeTable', 'Sales_Types.csv')" style="font-size:11px;">📥 Export</button>
                 <table id="reportTypeTable">
-                    <thead><tr><th>No</th><th>Mushroom Type</th><th>Net Sold Qty</th><th>Net Revenue (Rs)</th></tr></thead>
+                    <thead><tr><th>No</th><th>Mushroom Type</th><th>Net Sold Qty</th><th>Donate / Home</th><th>Total Packets</th><th>Net Revenue (Rs)</th></tr></thead>
                     <tbody></tbody>
                     <tfoot id="reportTypeFoot"></tfoot>
                 </table>
@@ -427,6 +555,29 @@
                     <tfoot id="reportPurTypeFoot"></tfoot>
                 </table>
             </div>
+        </div>
+
+        <!-- MUSHROOM TYPE-WISE INCOME & EXPENSE TABLE -->
+        <div style="overflow-x:auto; background:#fff; padding:15px; border-radius:5px; border:1px solid #e5e7eb; margin-top:25px;">
+            <h3 style="color:var(--primary); margin-top:0;">හතු වර්ග අනුව ආදායම, වියදම සහ ලාභය (Mushroom Variety Income vs. Expense)</h3>
+            <p style="font-size:12px; color:#6b7280; margin-top:-8px;">එක් එක් හතු වර්ගයට අදාළ අලෙවි ආදායම සහ පොට් / බිම්මල් බීජ / වෙනත් වියදම් වෙන වෙනම මෙහි දැක්වේ. (පරිත්‍යාග සහ ගෘහ භාවිතය පැකට් ගණනට පමණක් එකතු වේ)</p>
+            <button class="btn btn-excel" onclick="exportTableToCSV('reportVarietyProfitTable', 'Mushroom_Variety_Profit.csv')" style="font-size:11px;">📥 Export Variety Report</button>
+            <table id="reportVarietyProfitTable">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>හතු වර්ගය (Variety)</th>
+                        <th>විකුණූ පැකට් (Sold)</th>
+                        <th>පරිත්‍යාග + ගෘහ</th>
+                        <th>මුළු පැකට් (Total)</th>
+                        <th>ආදායම (Income Rs)</th>
+                        <th>වියදම (Expense Rs)</th>
+                        <th>ශේෂය / ලාභය (Net Rs)</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot id="reportVarietyProfitFoot"></tfoot>
+            </table>
         </div>
 
         <!-- NEW BATCH LINE CHART -->
@@ -521,6 +672,49 @@
             <h3 style="color:var(--danger);">3. System Factory Reset (සියලු දත්ත මැකීම)</h3>
             <button class="btn btn-danger" onclick="resetData()">Clear All Data (Hard Reset)</button>
         </div>
+        <div style="margin-bottom:20px; border:1px solid #bfdbfe; padding:20px; border-radius:5px; background:#eff6ff;">
+            <h3 style="color:var(--primary); margin-top:0;">4. MacroDroid හරහා SMS යැවීම (Send SMS via MacroDroid)</h3>
+            <p style="font-size:12px; color:#475569; margin-top:-5px; line-height:1.5;">
+                ලියාපදිංචි වී ඇති පාරිභෝගිකයන්ගේ දුරකථන අංක වෙත MacroDroid Webhook මගින් SMS යවන්න.<br>
+                <strong>MacroDroid සැකසුම:</strong> Trigger → <code>Webhook (Url)</code> | Action → <code>Send SMS</code> (Phone: <code>{lv=phone}</code>, Message: <code>{lv=msg}</code>)
+            </p>
+            <div class="form-grid" style="margin-top:10px;">
+                <div class="form-group" style="grid-column: span 2;">
+                    <label>MacroDroid Webhook URL *</label>
+                    <input type="text" id="macrodroidWebhookUrl" placeholder="https://trigger.macrodroid.com/YOUR-DEVICE-ID/send_sms">
+                </div>
+                <div class="form-group" style="justify-content: flex-end;">
+                    <button class="btn btn-info" onclick="saveMacrodroidUrl()">URL සුරකින්න (Save URL)</button>
+                </div>
+            </div>
+            <div class="form-grid" style="margin-top:10px;">
+                <div class="form-group">
+                    <label>යැවිය යුතු ආකාරය (Send To)</label>
+                    <select id="smsTargetMode" onchange="toggleSmsTargetMode()">
+                        <option value="single">තනි පාරිභෝගිකයෙකුට පමණක් (Single Customer)</option>
+                        <option value="all_all">ලියාපදිංචි සියලුම දෙනාට (All Registered)</option>
+                        <option value="all_shops">සියලුම කඩවල් වලට පමණක් (All Shops)</option>
+                        <option value="all_suppliers">සියලුම සැපයුම්කරුවන්ට පමණක් (All Suppliers)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="smsSinglePartyWrap">
+                    <label>පාරිභෝගිකයා තෝරන්න (Select Party)</label>
+                    <select id="smsSingleParty" onchange="updateSmsRecipientPreview()"></select>
+                </div>
+                <div class="form-group" style="justify-content: flex-end;">
+                    <div id="smsRecipientCount" style="font-size:12.5px; font-weight:bold; color:var(--primary); background:#fff; padding:8px; border-radius:4px; border:1px solid #cbd5e1;"></div>
+                </div>
+            </div>
+            <div class="form-group" style="margin-top:10px;">
+                <label>SMS පණිවිඩය (Message Text) *</label>
+                <textarea id="smsMessageText" rows="3" placeholder="යැවිය යුතු SMS පණිවිඩය මෙහි ටයිප් කරන්න..."></textarea>
+            </div>
+            <div style="margin-top:12px;">
+                <button class="btn btn-success" id="btnSendMacroSms" onclick="sendMacrodroidSMS()">📤 MacroDroid SMS යවන්න (Send SMS)</button>
+                <button class="btn btn-danger" id="btnStopMacroSms" style="display:none;" onclick="stopMacrodroidSMS()">⏹ නවත්වන්න (Stop)</button>
+            </div>
+            <div id="smsSendStatus" style="margin-top:10px; font-size:12.5px; font-weight:bold; color:#1f2937;"></div>
+        </div>
     </div>
 </div>
 
@@ -557,6 +751,8 @@
     
     if (!data.partyPrices) data.partyPrices = {};
     if (!data.notes) data.notes = [];
+    if (!data.specialUsage) data.specialUsage = [];
+    if (!data.macrodroidUrl) data.macrodroidUrl = localStorage.getItem('luna_macrodroid_url') || '';
     const itemTypes = ['Oyster', 'Abalone', 'Milki', 'Dry', 'Other'];
     let shopChartInstance = null; let pieChartInstance = null; let batchLineChartInstance = null;
 
@@ -572,6 +768,10 @@
         if (!data.transactions) data.transactions = [];
         if (!data.expenses) data.expenses = [];
         if (!data.returns) data.returns = [];
+        if (!data.specialUsage) data.specialUsage = [];
+        if (data.macrodroidUrl && document.getElementById('macrodroidWebhookUrl')) {
+            document.getElementById('macrodroidWebhookUrl').value = data.macrodroidUrl;
+        }
         
         localStorage.setItem('mush_data_v10', JSON.stringify(data));
         updateDropdowns(); 
@@ -587,6 +787,8 @@
             if(id === 'PaymentTab' && window.renderPaymentHistory) window.renderPaymentHistory();
             if(id === 'ReturnTab') renderReturns();
             if(id === 'NotesTab') renderNotes();
+            if(id === 'DonateHomeTab') renderDonateHome();
+            if(id === 'SettingsTab') loadMacrodroidSettingsUI();
         }
     };
 
@@ -611,6 +813,7 @@
     document.getElementById('payActionDate').value = todayStr;
     document.getElementById('bulkPayDate').value = todayStr;
     document.getElementById('noteDate').value = todayStr;
+    if(document.getElementById('dhDate')) document.getElementById('dhDate').value = todayStr;
     
     ['ledger', 'm', 'rep', 'ret'].forEach(prefix => {
         if(document.getElementById(prefix+'StartDate')) document.getElementById(prefix+'StartDate').value = past30Str;
@@ -618,7 +821,7 @@
     });
 
     function initYears() {
-        let yArr = ['globalYear', 'entryYear', 'ledgerYearF', 'mYearF', 'repYearF', 'retYearF', 'expYear', 'expYearF', 'payHistYear'];
+        let yArr = ['globalYear', 'entryYear', 'ledgerYearF', 'mYearF', 'repYearF', 'retYearF', 'expYear', 'expYearF', 'payHistYear', 'dhYear', 'dhYearF'];
         let curY = new Date().getFullYear();
         let opts = '';
         for(let y = 2024; y <= 2045; y++) { opts += `<option value="${y}" ${y === curY ? 'selected' : ''}>${y}</option>`; }
@@ -629,7 +832,7 @@
                     el.innerHTML = '<option value="none" selected>-- තෝරා නැත (None) --</option>' + opts.replace(/selected/g, '');
                 } else if(id === 'payHistYear') {
                     el.innerHTML = '<option value="none" selected>-- වර්ෂය (Year) --</option>' + opts.replace(/selected/g, '');
-                } else if(id === 'entryYear' || id === 'expYear') {
+                } else if(id === 'entryYear' || id === 'expYear' || id === 'dhYear') {
                     el.innerHTML = opts; 
                 } else {
                     el.innerHTML = '<option value="">All Years (සියලුම)</option>' + opts; 
@@ -663,6 +866,7 @@
             let allBatchRaw = [];
             data.transactions.forEach(t => { if(t.batch) allBatchRaw.push(String(t.batch).trim()); });
             if(data.expenses) data.expenses.forEach(e => { if(e.batch) allBatchRaw.push(String(e.batch).trim()); });
+            if(data.specialUsage) data.specialUsage.forEach(u => { if(u.batch) allBatchRaw.push(String(u.batch).trim()); });
 
             allBatchRaw.forEach(batchStr => {
                 if (!batchStr) return;
@@ -919,11 +1123,11 @@
         let gy = document.getElementById('globalYear').value;
         let gb = document.getElementById('globalBatch').value;
         
-        let localYears = ['entryYear', 'ledgerYearF', 'retYearF', 'mYearF', 'expYearF', 'repYearF', 'expYear'];
-        let localBatches = ['entryBatchList', 'ledgerBatchF', 'retBatchF', 'mBatchF', 'expBatchF', 'repBatchF', 'expBatchList'];
+        let localYears = ['entryYear', 'ledgerYearF', 'retYearF', 'mYearF', 'expYearF', 'repYearF', 'expYear', 'dhYear', 'dhYearF'];
+        let localBatches = ['entryBatchList', 'ledgerBatchF', 'retBatchF', 'mBatchF', 'expBatchF', 'repBatchF', 'expBatchList', 'dhBatchList', 'dhBatchF'];
         
         if (gy === 'none' || gy === '') {
-            localYears.forEach(id => { let el = document.getElementById(id); if(el && id !== 'entryYear' && id !== 'expYear') el.value = ''; });
+            localYears.forEach(id => { let el = document.getElementById(id); if(el && id !== 'entryYear' && id !== 'expYear' && id !== 'dhYear') el.value = ''; });
             localBatches.forEach(id => { let el = document.getElementById(id); if(el && el.tagName === 'SELECT') el.value = ''; else if(el && el.tagName === 'INPUT') el.value = ''; });
             
             // Payment History Sync (Reset)
@@ -979,6 +1183,7 @@
             if(id === 'ReportTab') renderReports();
             if(id === 'PaymentTab' && window.renderPaymentHistory) window.renderPaymentHistory();
             if(id === 'ReturnTab') renderReturns();
+            if(id === 'DonateHomeTab') renderDonateHome();
         }
     }
 
@@ -996,6 +1201,8 @@
         if(tabId === 'PaymentTab' && window.renderPaymentHistory) window.renderPaymentHistory();
         if(tabId === 'ReturnTab') renderReturns();
         if(tabId === 'NotesTab') renderNotes();
+        if(tabId === 'DonateHomeTab') { autoFillDhPrice(); renderDonateHome(); }
+        if(tabId === 'SettingsTab') loadMacrodroidSettingsUI();
     }
 
     // ----- REST OF SYSTEM CORE FUNCTIONS -----
@@ -1157,6 +1364,15 @@
                 if(prevVal) el.value = prevVal;
             }
         });
+
+        let smsPartyEl = document.getElementById('smsSingleParty');
+        if(smsPartyEl) {
+            let prevSmsP = smsPartyEl.value;
+            smsPartyEl.innerHTML = `<option value="">-- පාරිභෝගිකයා තෝරන්න --</option>` +
+                data.parties.map(p => `<option value="${p.id}">${p.name} (${p.mobile ? p.mobile : 'අංකය නැත'})</option>`).join('');
+            if(prevSmsP) smsPartyEl.value = prevSmsP;
+            if(typeof updateSmsRecipientPreview === 'function') updateSmsRecipientPreview();
+        }
     }
 
     function buildEntryTable() {
@@ -1172,6 +1388,23 @@
             if(prices && prices[t]) { document.getElementById(`price_${t}`).value = prices[t].price; document.getElementById(`note_${t}`).innerText = "Last: " + prices[t].date; }
         });
         calcEntry();
+        checkDuplicateEntryWarning();
+    }
+    function checkDuplicateEntryWarning() {
+        let warnEl = document.getElementById('duplicateEntryWarning');
+        if(!warnEl) return;
+        let editId = document.getElementById('editTransId').value;
+        let pid = document.getElementById('entryParty').value;
+        let date = document.getElementById('entryDate').value;
+        if(editId || !pid || !date) { warnEl.style.display = 'none'; return; }
+        let existing = data.transactions.filter(t => t.partyId === pid && t.date === date);
+        if(existing.length > 0) {
+            let p = data.parties.find(x => x.id === pid);
+            warnEl.innerHTML = `⚠️ <strong>අවවාදයයි:</strong> ඔබ දැනටමත් මෙම දිනයට (${date}) <strong>${p ? p.name : ''}</strong> සඳහා දත්ත ඇතුලත් කර ඇත! (දැනට ඇති වාර්තා ගණන: ${existing.length})`;
+            warnEl.style.display = 'block';
+        } else {
+            warnEl.style.display = 'none';
+        }
     }
     function calcEntry() {
         let tot = 0, totQty = 0;
@@ -1188,7 +1421,15 @@
         let batchStr = batchNo ? year + "-" + batchNo : '';
         if(!pid || !date || !batchNo) return alert("කරුණාකර දත්ත සම්පූර්ණ කරන්න!");
         
-        let p = data.parties.find(x => x.id === pid); let origTot = 0, hasQty = false, transItems = {}, isValid = true;
+        let p = data.parties.find(x => x.id === pid);
+        if(!editId) {
+            let existingSameDay = data.transactions.filter(t => t.partyId === pid && t.date === date);
+            if(existingSameDay.length > 0) {
+                if(!confirm(`ඔබ දැනටමත් මෙම දිනයට දත්ත ඇතුලත් කර ඇත!\n(${p ? p.name : ''} - ${date})\n\nඔබට මෙම දිනයට නැවතත් දත්ත ඇතුලත් කිරීමට අවශ්‍යද?`)) {
+                    return;
+                }
+            }
+        } let origTot = 0, hasQty = false, transItems = {}, isValid = true;
         itemTypes.forEach(t => {
             let q = parseFloat(document.getElementById(`qty_${t}`).value) || 0; let pr = parseFloat(document.getElementById(`price_${t}`).value) || 0;
             let existingRetQty = 0;
@@ -1291,8 +1532,12 @@
         if(pid !== 'ALL_SHOPS') qtyHTML += `<div style="font-size:12px; margin-top:5px;"><strong style="color:var(--danger);">Net Bought (Suppliers):</strong> Oyster: <b>${supSums.Oyster}</b> | Abalone: <b>${supSums.Abalone}</b> | Milki: <b>${supSums.Milki}</b> | Dry: <b>${supSums.Dry}</b> | Other: <b>${supSums.Other}</b></div>`;
 
         document.getElementById('ledgerSummary').innerHTML = `
-            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center;">
-                <div>Filtered Net Due Balance: <span style="font-size:18px; color:var(--primary);">Rs. ${totalDue.toFixed(2)}</span></div>
+            <div style="display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:10px;">
+                <div style="display:flex; flex-wrap:wrap; gap:18px; align-items:center;">
+                    <div>මුළු ආදායම (Total Net Sale): <span style="font-size:17px; color:var(--primary);">Rs. ${fNet.toFixed(2)}</span></div>
+                    <div>ලැබුණු මුදල (Cash Received): <span style="font-size:17px; color:var(--success);">Rs. ${fPaid.toFixed(2)}</span></div>
+                    <div>Filtered Net Due Balance: <span style="font-size:18px; color:var(--danger);">Rs. ${totalDue.toFixed(2)}</span></div>
+                </div>
                 <div style="background:#fff; padding:5px 10px; border-radius:5px; border:1px solid #e5e7eb; margin-top:5px; text-align:right;">
                     ${qtyHTML}
                 </div>
@@ -1422,6 +1667,7 @@
         
         let rows = []; let mSale = 0, mRec = 0, mDue = 0, mPur = 0, mPaidOut = 0, mExp = 0;
         let mTypes = {Oyster:0, Abalone:0, Milki:0, Dry:0, Other:0, Ret:0};
+        let mDonateQty = 0, mDonateVal = 0, mHomeQty = 0, mHomeVal = 0;
 
         dates.sort((a,b)=>new Date(b)-new Date(a)).forEach(dStr => {
             let dTrans = data.transactions.filter(t => {
@@ -1445,6 +1691,23 @@
                 } 
             });
             
+            let dDhQty = 0;
+            if(!pid || pid === 'ALL_SHOPS') {
+                (data.specialUsage || []).filter(u => {
+                    if(u.date !== dStr) return false;
+                    if(yF && u.batch && !u.batch.includes(yF) && /\d{4}/.test(u.batch)) return false;
+                    if(bF && u.batch && !u.batch.includes(bF)) return false;
+                    return true;
+                }).forEach(u => {
+                    let q = parseFloat(u.qty) || 0;
+                    let v = parseFloat(u.totalValue) || 0;
+                    if(dTypes[u.itemType] !== undefined) dTypes[u.itemType] += q;
+                    dDhQty += q;
+                    if(u.usageType === 'donate') { mDonateQty += q; mDonateVal += v; }
+                    else { mHomeQty += q; mHomeVal += v; }
+                });
+            }
+
             data.expenses.filter(e => {
                 if(e.date !== dStr) return false;
                 if(yF && e.batch && !e.batch.includes(yF) && /\d{4}/.test(e.batch)) return false;
@@ -1456,7 +1719,7 @@
             mSale += dSale; mRec += dRec; mDue += dDueAmt; mPur += dPur; mPaidOut += dPaidOut; mExp += dExpDay;
             mTypes.Oyster+=dTypes.Oyster; mTypes.Abalone+=dTypes.Abalone; mTypes.Milki+=dTypes.Milki; mTypes.Dry+=dTypes.Dry; mTypes.Other+=dTypes.Other; mTypes.Ret+=dTypes.Ret;
 
-            if(dSale>0 || dRec>0 || dPur>0 || dPaidOut>0 || dExpDay>0) {
+            if(dSale>0 || dRec>0 || dPur>0 || dPaidOut>0 || dExpDay>0 || dDhQty>0) {
                 rows.push({dStr, dTypes, dSale, dRec, dDueAmt, dPur, dPaidOut, dExpDay});
             }
         });
@@ -1480,11 +1743,22 @@
             <div class="summary-card summary-warn">හිඟ මුදල (Due):<br><span style="font-size:18px; color:#b45309;">Rs. ${mDue.toFixed(2)}</span></div>
             <div class="summary-card" style="background:#f3f4f6; border-left-color:#6b7280;">මිලදීගැනීම් (Purchases):<br><span style="font-size:18px;">Rs. ${mPur.toFixed(2)}</span></div>
             <div class="summary-card summary-danger">මුළු ගෙවීම්/වියදම් (Out):<br><span style="font-size:18px; color:var(--danger);">Rs. ${(mPaidOut + mExp).toFixed(2)}</span><div style="font-size:11px; color:#7f1d1d; margin-top:3px; font-weight:normal;">(සැපයුම්කරුවන්ට: Rs.${mPaidOut.toFixed(2)} | වියදම්: Rs.${mExp.toFixed(2)})</div></div>
+            <div class="summary-card" style="background:#fefce8; border-left-color:#eab308;">පරිත්‍යාග / ගෘහ (මුදල් එකතු නොවේ):<div style="font-size:12px; color:#854d0e; margin-top:4px;">🎁 Donate: ${mDonateQty} pkt (Rs.${mDonateVal.toFixed(2)})<br>🏠 Home: ${mHomeQty} pkt (Rs.${mHomeVal.toFixed(2)})</div></div>
         `;
     }
 
     function calcExp() { let r = parseFloat(document.getElementById('expRate').value) || 0; let q = parseFloat(document.getElementById('expQty').value) || 0; document.getElementById('expTotal').value = (r*q).toFixed(2); }
     
+    function onExpCategoryChange() {
+        let cat = document.getElementById('expCategory').value;
+        let itemEl = document.getElementById('expItem');
+        if(!itemEl.value.trim() || itemEl.value === 'පොට් (Pots)' || itemEl.value === 'බිම්මල් බීජ (Mushroom Seeds)') {
+            if(cat === 'Pots') itemEl.value = 'පොට් (Pots)';
+            else if(cat === 'Seeds') itemEl.value = 'බිම්මල් බීජ (Mushroom Seeds)';
+            else if(itemEl.value === 'පොට් (Pots)' || itemEl.value === 'බිම්මල් බීජ (Mushroom Seeds)') itemEl.value = '';
+        }
+    }
+
     function saveExpense() {
         let date = document.getElementById('expDate').value; 
         let item = document.getElementById('expItem').value.trim(); 
@@ -1492,15 +1766,17 @@
         let year = document.getElementById('expYear').value;
         let batchNo = document.getElementById('expBatchList').value.trim();
         let batchStr = batchNo ? year + "-" + batchNo : '';
+        let mushroomType = document.getElementById('expMushroomType') ? document.getElementById('expMushroomType').value : 'General';
+        let expCategory = document.getElementById('expCategory') ? document.getElementById('expCategory').value : 'Other';
         let editId = document.getElementById('editExpId').value;
 
         if(!date || !item || !tot) return alert("කරුණාකර දත්ත පුරවන්න!");
 
         if(editId) {
             let e = data.expenses.find(x => x.id === editId);
-            if(e) { e.date = date; e.item = item; e.rate = document.getElementById('expRate').value; e.qty = document.getElementById('expQty').value; e.total = tot; e.batch = batchStr; alert("වියදම Update කරන ලදි!"); }
+            if(e) { e.date = date; e.item = item; e.rate = document.getElementById('expRate').value; e.qty = document.getElementById('expQty').value; e.total = tot; e.batch = batchStr; e.mushroomType = mushroomType; e.expCategory = expCategory; alert("වියදම Update කරන ලදි!"); }
         } else {
-            data.expenses.push({ id: Date.now().toString(), date, item, rate: document.getElementById('expRate').value, qty: document.getElementById('expQty').value, total: tot, batch: batchStr });
+            data.expenses.push({ id: Date.now().toString(), date, item, rate: document.getElementById('expRate').value, qty: document.getElementById('expQty').value, total: tot, batch: batchStr, mushroomType, expCategory });
             alert("වියදම සුරැකින ලදි!");
         }
         saveData(); resetExpForm(); updateGlobalBatches(false); renderExpenses();
@@ -1514,6 +1790,8 @@
         document.getElementById('expRate').value = e.rate;
         document.getElementById('expQty').value = e.qty;
         document.getElementById('expTotal').value = e.total;
+        if(document.getElementById('expMushroomType')) document.getElementById('expMushroomType').value = e.mushroomType || 'General';
+        if(document.getElementById('expCategory')) document.getElementById('expCategory').value = e.expCategory || 'Other';
         if(e.batch) {
             let parts = e.batch.split('-');
             if(parts.length >= 2) { document.getElementById('expYear').value = parts[0]; document.getElementById('expBatchList').value = parts.slice(1).join('-'); }
@@ -1525,15 +1803,20 @@
     
     function resetExpForm() {
         document.getElementById('editExpId').value = ''; document.getElementById('expItem').value = ''; document.getElementById('expRate').value = '0'; document.getElementById('expQty').value = '1'; document.getElementById('expTotal').value = '0';
+        if(document.getElementById('expMushroomType')) document.getElementById('expMushroomType').value = 'General';
+        if(document.getElementById('expCategory')) document.getElementById('expCategory').value = 'Other';
         document.getElementById('btnSaveExp').innerText = "වියදම සුරකින්න"; document.getElementById('cancelExpBtn').style.display = "none";
     }
 
     function renderExpenses() {
         let yF = document.getElementById('expYearF').value; let bF = document.getElementById('expBatchF').value;
+        let mF = document.getElementById('expMushroomF') ? document.getElementById('expMushroomF').value : '';
         
         let filteredExp = data.expenses.filter(e => {
             if(yF && e.batch && !e.batch.includes(yF) && /\d{4}/.test(e.batch)) return false;
             if(bF && e.batch && !e.batch.includes(bF)) return false;
+            let eType = e.mushroomType || 'General';
+            if(mF && eType !== mF) return false;
             return true;
         }).sort((a,b)=>new Date(b.date)-new Date(a.date));
 
@@ -1543,8 +1826,14 @@
         let sliced = limit === 'all' ? filteredExp : filteredExp.slice((page-1)*limit, page*limit);
         let startIndex = limit === 'all' ? 0 : (page - 1) * limit;
 
-        document.querySelector('#expenseTable tbody').innerHTML = sliced.map((e, i) => { return `<tr><td>${startIndex + i + 1}</td><td><strong>${e.date}</strong></td><td><span style="font-size:11px; background:#e5e7eb; padding:2px 5px; border-radius:4px;">${e.batch||'-'}</span></td><td>${e.item}</td><td class="text-right">${e.rate}</td><td class="text-right">${e.qty}</td><td class="text-right text-danger" style="font-weight:bold">${parseFloat(e.total).toFixed(2)}</td><td class="text-center"><button class="btn btn-warning" style="padding:4px 8px; font-size:12px;" onclick="editExp('${e.id}')">E</button> <button class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="delExp('${e.id}')">X</button></td></tr>`; }).join('');
-        document.getElementById('expenseFoot').innerHTML = `<tr><td colspan="6" class="text-right">Total Expenses:</td><td class="text-right text-danger">${tot.toFixed(2)}</td><td></td></tr>`;
+        const catMap = { Pots: 'පොට් (Pots)', Seeds: 'බිම්මල් බීජ (Seeds)', Other: 'සාමාන්‍ය' };
+        document.querySelector('#expenseTable tbody').innerHTML = sliced.map((e, i) => {
+            let mType = e.mushroomType || 'General';
+            let mLabel = mType === 'General' ? 'පොදු (General)' : mType;
+            let cLabel = catMap[e.expCategory || 'Other'] || 'සාමාන්‍ය';
+            return `<tr><td>${startIndex + i + 1}</td><td><strong>${e.date}</strong></td><td><span style="font-size:11px; background:#e5e7eb; padding:2px 5px; border-radius:4px;">${e.batch||'-'}</span></td><td><span style="font-size:11px; background:#dbeafe; color:#1e3a8a; padding:2px 6px; border-radius:4px; font-weight:bold;">${mLabel}</span> <span style="font-size:11px; color:#6b7280;">(${cLabel})</span></td><td>${e.item}</td><td class="text-right">${e.rate}</td><td class="text-right">${e.qty}</td><td class="text-right text-danger" style="font-weight:bold">${parseFloat(e.total).toFixed(2)}</td><td class="text-center"><button class="btn btn-warning" style="padding:4px 8px; font-size:12px;" onclick="editExp('${e.id}')">E</button> <button class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="delExp('${e.id}')">X</button></td></tr>`;
+        }).join('');
+        document.getElementById('expenseFoot').innerHTML = `<tr><td colspan="7" class="text-right">Total Expenses:</td><td class="text-right text-danger">${tot.toFixed(2)}</td><td></td></tr>`;
         document.getElementById('expPagination').innerHTML = buildPagination(totalRecords, page, limit, 'exp');
     }
     function delExp(id) { if(confirm("මෙම වාර්තාව මකා දැමීමට අවශ්‍යද?")) { data.expenses = data.expenses.filter(x => x.id !== id); saveData(); renderExpenses(); updateGlobalBatches(false);} }
@@ -1558,8 +1847,11 @@
         let income = 0, repSupplierPay = 0, repExpenses = 0, totalDue = 0;
         let pStats = {}; data.parties.forEach(p => pStats[p.id] = { name:p.name, type:p.type, delQty:0, retQty:0, netQty:0, grossValue:0, netValue:0, paid:0, due:0 });
         
-        let typeStats = {}; itemTypes.forEach(t => typeStats[t] = { netQty:0, netRs:0 });
+        let typeStats = {}; itemTypes.forEach(t => typeStats[t] = { netQty:0, netRs:0, dhQty:0, donateQty:0, homeQty:0 });
         let purTypeStats = {}; itemTypes.forEach(t => purTypeStats[t] = { netQty:0, netRs:0 });
+        let expTypeStats = { General: { total:0, pots:0, seeds:0, other:0 } };
+        itemTypes.forEach(t => expTypeStats[t] = { total:0, pots:0, seeds:0, other:0 });
+        let repDonateQty = 0, repDonateVal = 0, repHomeQty = 0, repHomeVal = 0;
 
         data.transactions.forEach(t => {
             if(sd && t.date < sd) return; if(ed && t.date > ed) return;
@@ -1595,8 +1887,31 @@
                 if(yF && e.batch && !e.batch.includes(yF) && /\d{4}/.test(e.batch)) return; 
                 if(bF && e.batch && !e.batch.includes(bF)) return;
                 if(pid && pid !== 'ALL_SHOPS' && pid !== 'ALL_SUPPLIERS') return; 
-                repExpenses += parseFloat(e.total); 
+                let eTot = parseFloat(e.total) || 0;
+                repExpenses += eTot;
+                let mT = (e.mushroomType && expTypeStats[e.mushroomType]) ? e.mushroomType : 'General';
+                expTypeStats[mT].total += eTot;
+                if(e.expCategory === 'Pots') expTypeStats[mT].pots += eTot;
+                else if(e.expCategory === 'Seeds') expTypeStats[mT].seeds += eTot;
+                else expTypeStats[mT].other += eTot;
             }
+        });
+
+        (data.specialUsage || []).forEach(u => {
+            if(sd && u.date < sd) return;
+            if(ed && u.date > ed) return;
+            if(yF && u.batch && !u.batch.includes(yF) && /\d{4}/.test(u.batch)) return;
+            if(bF && u.batch && !u.batch.includes(bF)) return;
+            if(pid && pid !== 'ALL_SHOPS') return;
+            let q = parseFloat(u.qty) || 0;
+            let v = parseFloat(u.totalValue) || 0;
+            if(typeStats[u.itemType]) {
+                typeStats[u.itemType].dhQty += q;
+                if(u.usageType === 'donate') typeStats[u.itemType].donateQty += q;
+                else typeStats[u.itemType].homeQty += q;
+            }
+            if(u.usageType === 'donate') { repDonateQty += q; repDonateVal += v; }
+            else { repHomeQty += q; repHomeVal += v; }
         });
         
         let totalOut = repSupplierPay + repExpenses;
@@ -1607,6 +1922,8 @@
         document.getElementById('repExpenseBreakdown').innerText = `(සැපයුම්කරුවන්ට: Rs.${repSupplierPay.toFixed(2)} | වියදම්: Rs.${repExpenses.toFixed(2)})`;
         document.getElementById('repDue').innerText = `Rs. ${totalDue.toFixed(2)}`;
         document.getElementById('repNet').innerText = `Rs. ${netProfit.toFixed(2)}`;
+        if(document.getElementById('repDonateInfo')) document.getElementById('repDonateInfo').innerText = `${repDonateQty} පැකට් (Rs. ${repDonateVal.toFixed(2)})`;
+        if(document.getElementById('repHomeInfo')) document.getElementById('repHomeInfo').innerText = `${repHomeQty} පැකට් (Rs. ${repHomeVal.toFixed(2)})`;
 
         let tDel=0, tRet=0, tNet=0, tGross=0, tNetVal=0, tPaid=0, tDueAmt=0;
         let sNames = [], sVals = []; let pDataArr = [];
@@ -1631,13 +1948,77 @@
         document.getElementById('reportPartyFoot').innerHTML = `<tr><td colspan="3" class="text-right">GRAND TOTALS:</td><td class="text-center">${tDel}</td><td class="text-center" style="color:var(--danger);">${tRet}</td><td class="text-center">${tNet}</td><td class="text-right">${tGross.toFixed(2)}</td><td class="text-right" style="color:var(--primary);">${tNetVal.toFixed(2)}</td><td class="text-right">${tPaid.toFixed(2)}</td><td class="text-right" style="color:var(--danger);">${tDueAmt.toFixed(2)}</td></tr>`;
         document.getElementById('repPartyPagination').innerHTML = buildPagination(totalRecords, page, limit, 'repParty');
 
-        let tH = ''; let ttSold = 0, ttRs = 0; let sIdx = 1;
+        let tH = ''; let ttSold = 0, ttDh = 0, ttAllPkt = 0, ttRs = 0; let sIdx = 1;
         for(let k in typeStats) {
-            ttSold += typeStats[k].netQty; ttRs += typeStats[k].netRs;
-            tH += `<tr><td>${sIdx++}</td><td><strong>${k}</strong></td><td class="text-center" style="font-weight:bold;">${typeStats[k].netQty}</td><td class="text-right" style="font-weight:bold; color:var(--primary);">Rs. ${typeStats[k].netRs.toFixed(2)}</td></tr>`;
+            let totPkt = typeStats[k].netQty + typeStats[k].dhQty;
+            ttSold += typeStats[k].netQty; ttDh += typeStats[k].dhQty; ttAllPkt += totPkt; ttRs += typeStats[k].netRs;
+            tH += `<tr><td>${sIdx++}</td><td><strong>${k}</strong></td><td class="text-center" style="font-weight:bold;">${typeStats[k].netQty}</td><td class="text-center" style="color:#b45309;">${typeStats[k].dhQty}</td><td class="text-center" style="font-weight:bold; color:var(--success);">${totPkt}</td><td class="text-right" style="font-weight:bold; color:var(--primary);">Rs. ${typeStats[k].netRs.toFixed(2)}</td></tr>`;
         }
         document.querySelector('#reportTypeTable tbody').innerHTML = tH;
-        document.getElementById('reportTypeFoot').innerHTML = `<tr><td colspan="2" class="text-right">Total:</td><td class="text-center">${ttSold}</td><td class="text-right">Rs. ${ttRs.toFixed(2)}</td></tr>`;
+        document.getElementById('reportTypeFoot').innerHTML = `<tr><td colspan="2" class="text-right">Total:</td><td class="text-center">${ttSold}</td><td class="text-center" style="color:#b45309;">${ttDh}</td><td class="text-center" style="color:var(--success);">${ttAllPkt}</td><td class="text-right">Rs. ${ttRs.toFixed(2)}</td></tr>`;
+
+        // Render Mushroom Variety-wise Income vs Expense Table
+        let vBody = document.querySelector('#reportVarietyProfitTable tbody');
+        let vFoot = document.getElementById('reportVarietyProfitFoot');
+        if(vBody && vFoot) {
+            let vHtml = '';
+            let vSoldTot = 0, vDhTot = 0, vAllTot = 0, vIncTot = 0, vExpTot = 0;
+            let vIdx = 1;
+            itemTypes.forEach(k => {
+                let sQ = typeStats[k].netQty;
+                let dhQ = typeStats[k].dhQty;
+                let allQ = sQ + dhQ;
+                let inc = typeStats[k].netRs;
+                let expObj = expTypeStats[k];
+                let expVal = expObj.total;
+                let netVal = inc - expVal;
+                vSoldTot += sQ; vDhTot += dhQ; vAllTot += allQ; vIncTot += inc; vExpTot += expVal;
+                let breakdown = [];
+                if(expObj.pots > 0) breakdown.push(`පොට්: ${expObj.pots.toFixed(0)}`);
+                if(expObj.seeds > 0) breakdown.push(`බීජ: ${expObj.seeds.toFixed(0)}`);
+                if(expObj.other > 0) breakdown.push(`වෙනත්: ${expObj.other.toFixed(0)}`);
+                let bdHtml = breakdown.length ? `<br><span style="font-size:10.5px; color:#6b7280; font-weight:normal;">(${breakdown.join(' | ')})</span>` : '';
+                vHtml += `<tr>
+                    <td>${vIdx++}</td>
+                    <td><strong>${k}</strong></td>
+                    <td class="text-center">${sQ}</td>
+                    <td class="text-center" style="color:#b45309;">${dhQ}</td>
+                    <td class="text-center" style="font-weight:bold;">${allQ}</td>
+                    <td class="text-right" style="color:var(--success); font-weight:bold;">Rs. ${inc.toFixed(2)}</td>
+                    <td class="text-right" style="color:var(--danger); font-weight:bold;">Rs. ${expVal.toFixed(2)}${bdHtml}</td>
+                    <td class="text-right" style="color:${netVal >= 0 ? 'var(--primary)' : 'var(--danger)'}; font-weight:bold;">Rs. ${netVal.toFixed(2)}</td>
+                </tr>`;
+            });
+            if(expTypeStats.General.total > 0) {
+                let gObj = expTypeStats.General;
+                vExpTot += gObj.total;
+                let gBd = [];
+                if(gObj.pots > 0) gBd.push(`පොට්: ${gObj.pots.toFixed(0)}`);
+                if(gObj.seeds > 0) gBd.push(`බීජ: ${gObj.seeds.toFixed(0)}`);
+                if(gObj.other > 0) gBd.push(`වෙනත්: ${gObj.other.toFixed(0)}`);
+                let gBdHtml = gBd.length ? `<br><span style="font-size:10.5px; color:#6b7280; font-weight:normal;">(${gBd.join(' | ')})</span>` : '';
+                vHtml += `<tr style="background:#f8fafc;">
+                    <td>${vIdx++}</td>
+                    <td><strong>පොදු වියදම් (General)</strong></td>
+                    <td class="text-center">-</td>
+                    <td class="text-center">-</td>
+                    <td class="text-center">-</td>
+                    <td class="text-right">-</td>
+                    <td class="text-right" style="color:var(--danger); font-weight:bold;">Rs. ${gObj.total.toFixed(2)}${gBdHtml}</td>
+                    <td class="text-right" style="color:var(--danger); font-weight:bold;">Rs. ${(-gObj.total).toFixed(2)}</td>
+                </tr>`;
+            }
+            vBody.innerHTML = vHtml;
+            vFoot.innerHTML = `<tr>
+                <td colspan="2" class="text-right">TOTAL:</td>
+                <td class="text-center">${vSoldTot}</td>
+                <td class="text-center" style="color:#b45309;">${vDhTot}</td>
+                <td class="text-center">${vAllTot}</td>
+                <td class="text-right" style="color:var(--success);">Rs. ${vIncTot.toFixed(2)}</td>
+                <td class="text-right" style="color:var(--danger);">Rs. ${vExpTot.toFixed(2)}</td>
+                <td class="text-right" style="color:${(vIncTot - vExpTot) >= 0 ? 'var(--primary)' : 'var(--danger)'};">Rs. ${(vIncTot - vExpTot).toFixed(2)}</td>
+            </tr>`;
+        }
 
         let pH = ''; let ptSold = 0, ptRs = 0; let pIdx = 1;
         for(let k in purTypeStats) {
@@ -1807,6 +2188,7 @@
                 let imported = JSON.parse(e.target.result);
                 if(imported.parties && imported.transactions) { 
                     if(!imported.notes) imported.notes = [];
+                    if(!imported.specialUsage) imported.specialUsage = [];
                     data = imported; saveData(); alert("දත්ත සාර්ථකව Restore කරන ලදි!"); location.reload(); 
                 } else { alert("File Format වැරදියි!"); }
             } catch(err) { alert("Error reading file!"); }
@@ -1814,6 +2196,272 @@
         reader.readAsText(f.files[0]);
     }
     function resetData() { if(confirm("අවවාදයයි! සියලුම දත්ත මැකී යනු ඇත. විශ්වාසද?")) { if(confirm("ඔබට 100% විශ්වාසද?")) { localStorage.removeItem('mush_data_v10'); location.reload(); } } }
+
+    // ----- DONATE & HOME USED FUNCTIONS -----
+    function getDefaultItemPrice(itemType) {
+        // Check latest known price across transactions or partyPrices, fallback to defaults
+        for(let i = data.transactions.length - 1; i >= 0; i--) {
+            let t = data.transactions[i];
+            if(t.type === 'shop' && t.items && t.items[itemType] && parseFloat(t.items[itemType].price) > 0) {
+                return parseFloat(t.items[itemType].price);
+            }
+        }
+        return itemType === 'Dry' ? 200 : (itemType === 'Other' ? 100 : 130);
+    }
+
+    function onDhUsageTypeChange() {
+        let uType = document.getElementById('dhUsageType').value;
+        let lbl = document.getElementById('dhRecipientLabel');
+        let inp = document.getElementById('dhRecipient');
+        if(uType === 'home') {
+            lbl.innerText = 'විස්තරය (Note - Home Used)';
+            inp.placeholder = 'උදා: ගෘහ භාවිතය (Home Used)';
+            if(!inp.value.trim()) inp.value = 'ගෘහ භාවිතය (Home Used)';
+        } else {
+            lbl.innerText = 'කාටද දුන්නේ (Recipient Name) *';
+            inp.placeholder = 'උදා: පන්සල / අසල්වැසි / නම';
+            if(inp.value === 'ගෘහ භාවිතය (Home Used)') inp.value = '';
+        }
+    }
+
+    function autoFillDhPrice() {
+        let itemType = document.getElementById('dhItemType').value;
+        document.getElementById('dhPrice').value = getDefaultItemPrice(itemType);
+        calcDhTotal();
+    }
+
+    function calcDhTotal() {
+        let q = parseFloat(document.getElementById('dhQty').value) || 0;
+        let p = parseFloat(document.getElementById('dhPrice').value) || 0;
+        document.getElementById('dhTotal').value = (q * p).toFixed(2);
+    }
+
+    function saveDonateHome() {
+        let editId = document.getElementById('editDhId').value;
+        let usageType = document.getElementById('dhUsageType').value;
+        let date = document.getElementById('dhDate').value;
+        let year = document.getElementById('dhYear').value;
+        let batchNo = document.getElementById('dhBatchList').value.trim();
+        let batchStr = batchNo ? year + "-" + batchNo : '';
+        let recipient = document.getElementById('dhRecipient').value.trim();
+        let itemType = document.getElementById('dhItemType').value;
+        let qty = parseFloat(document.getElementById('dhQty').value) || 0;
+        let price = parseFloat(document.getElementById('dhPrice').value) || 0;
+        let totalValue = qty * price;
+
+        if(!date || qty <= 0) return alert("කරුණාකර දිනය සහ පැකට් ගණන නිවැරදිව ඇතුලත් කරන්න!");
+        if(usageType === 'donate' && !recipient) return alert("කරුණාකර පරිත්‍යාග කළේ කාටද යන්න ඇතුලත් කරන්න!");
+        if(usageType === 'home' && !recipient) recipient = 'ගෘහ භාවිතය (Home Used)';
+
+        if(!data.specialUsage) data.specialUsage = [];
+        if(editId) {
+            let rec = data.specialUsage.find(x => x.id === editId);
+            if(rec) {
+                rec.usageType = usageType; rec.date = date; rec.batch = batchStr;
+                rec.recipient = recipient; rec.itemType = itemType;
+                rec.qty = qty; rec.price = price; rec.totalValue = totalValue;
+                alert("දත්ත Update කරන ලදි!");
+            }
+        } else {
+            data.specialUsage.push({
+                id: Date.now().toString(),
+                usageType, date, batch: batchStr, recipient, itemType, qty, price, totalValue
+            });
+            alert("දත්ත සුරැකින ලදි! (මෙය පැකට් එකතුවට පමණක් එකතු වේ)");
+        }
+        saveData(); resetDhForm(); updateGlobalBatches(false); renderDonateHome();
+    }
+
+    function editDh(id) {
+        let rec = (data.specialUsage || []).find(x => x.id === id);
+        if(!rec) return;
+        document.getElementById('editDhId').value = rec.id;
+        document.getElementById('dhUsageType').value = rec.usageType;
+        onDhUsageTypeChange();
+        document.getElementById('dhDate').value = rec.date;
+        if(rec.batch) {
+            let parts = rec.batch.split('-');
+            if(parts.length >= 2) { document.getElementById('dhYear').value = parts[0]; document.getElementById('dhBatchList').value = parts.slice(1).join('-'); }
+        } else {
+            document.getElementById('dhBatchList').value = '';
+        }
+        document.getElementById('dhRecipient').value = rec.recipient || '';
+        document.getElementById('dhItemType').value = rec.itemType;
+        document.getElementById('dhQty').value = rec.qty;
+        document.getElementById('dhPrice').value = rec.price;
+        calcDhTotal();
+        document.getElementById('btnSaveDh').innerText = "Update (සංස්කරණය)";
+        document.getElementById('btnCancelDh').style.display = "inline-block";
+        window.scrollTo(0, 0);
+    }
+
+    function delDh(id) {
+        if(confirm("මෙම වාර්තාව මකා දැමීමට අවශ්‍යද?")) {
+            data.specialUsage = (data.specialUsage || []).filter(x => x.id !== id);
+            saveData(); renderDonateHome(); updateGlobalBatches(false);
+        }
+    }
+
+    function resetDhForm() {
+        document.getElementById('editDhId').value = '';
+        document.getElementById('dhRecipient').value = '';
+        document.getElementById('dhQty').value = '1';
+        onDhUsageTypeChange();
+        autoFillDhPrice();
+        document.getElementById('btnSaveDh').innerText = "සුරකින්න (Save)";
+        document.getElementById('btnCancelDh').style.display = "none";
+    }
+
+    function renderDonateHome() {
+        if(!data.specialUsage) data.specialUsage = [];
+        let yF = document.getElementById('dhYearF') ? document.getElementById('dhYearF').value : '';
+        let bF = document.getElementById('dhBatchF') ? document.getElementById('dhBatchF').value : '';
+        let tF = document.getElementById('dhTypeF') ? document.getElementById('dhTypeF').value : '';
+
+        let filtered = data.specialUsage.filter(u => {
+            if(yF && u.batch && !u.batch.includes(yF) && /\d{4}/.test(u.batch)) return false;
+            if(bF && u.batch && !u.batch.includes(bF)) return false;
+            if(tF && u.usageType !== tF) return false;
+            return true;
+        }).sort((a,b) => new Date(b.date) - new Date(a.date));
+
+        let dQty = 0, dVal = 0, hQty = 0, hVal = 0;
+        filtered.forEach(u => {
+            if(u.usageType === 'donate') { dQty += parseFloat(u.qty)||0; dVal += parseFloat(u.totalValue)||0; }
+            else { hQty += parseFloat(u.qty)||0; hVal += parseFloat(u.totalValue)||0; }
+        });
+
+        document.getElementById('dhSummaryCards').innerHTML = `
+            <div class="summary-card" style="background:#eff6ff; border-left-color:var(--primary-light);">🎁 මුළු පරිත්‍යාග (Total Donate):<br><span style="font-size:17px; color:var(--primary);">${dQty} පැකට් | Rs. ${dVal.toFixed(2)}</span></div>
+            <div class="summary-card summary-success">🏠 මුළු ගෘහ භාවිතය (Total Home Used):<br><span style="font-size:17px; color:var(--success);">${hQty} පැකට් | Rs. ${hVal.toFixed(2)}</span></div>
+            <div class="summary-card summary-warn">📦 මුළු පැකට් එකතුව (Total Packets):<br><span style="font-size:17px; color:#b45309;">${dQty + hQty} පැකට් (Rs. ${(dVal + hVal).toFixed(2)})</span></div>
+        `;
+
+        document.querySelector('#dhTable tbody').innerHTML = filtered.map((u, i) => `
+            <tr>
+                <td>${i + 1}</td>
+                <td><strong>${u.date}</strong><br><span style="font-size:11px; background:#e5e7eb; padding:2px 5px; border-radius:4px;">${u.batch || '-'}</span></td>
+                <td><span style="font-size:11px; font-weight:bold; padding:3px 7px; border-radius:4px; color:#fff; background:${u.usageType==='donate'?'var(--primary-light)':'var(--success)'};">${u.usageType==='donate'?'🎁 Donate':'🏠 Home Used'}</span></td>
+                <td>${u.recipient || '-'}</td>
+                <td><strong>${u.itemType}</strong></td>
+                <td class="text-center" style="font-weight:bold;">${u.qty}</td>
+                <td class="text-right">${parseFloat(u.price).toFixed(2)}</td>
+                <td class="text-right" style="font-weight:bold; color:var(--primary);">Rs. ${parseFloat(u.totalValue).toFixed(2)}</td>
+                <td class="text-center">
+                    <button class="btn btn-warning" style="padding:4px 8px; font-size:12px;" onclick="editDh('${u.id}')">E</button>
+                    <button class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="delDh('${u.id}')">X</button>
+                </td>
+            </tr>
+        `).join('') || `<tr><td colspan="9" class="text-center" style="padding:15px; color:#6b7280;">වාර්තා කිසිවක් නොමැත.</td></tr>`;
+
+        document.getElementById('dhFoot').innerHTML = `<tr><td colspan="5" class="text-right">Total:</td><td class="text-center">${dQty + hQty}</td><td></td><td class="text-right">Rs. ${(dVal + hVal).toFixed(2)}</td><td></td></tr>`;
+    }
+
+    // ----- MACRODROID SMS SENDER FUNCTIONS -----
+    let smsStopRequested = false;
+
+    function loadMacrodroidSettingsUI() {
+        let urlEl = document.getElementById('macrodroidWebhookUrl');
+        if(urlEl) urlEl.value = data.macrodroidUrl || localStorage.getItem('luna_macrodroid_url') || '';
+        toggleSmsTargetMode();
+    }
+
+    function saveMacrodroidUrl() {
+        let url = (document.getElementById('macrodroidWebhookUrl').value || '').trim();
+        if(!url) return alert("කරුණාකර MacroDroid Webhook URL එක ඇතුලත් කරන්න!");
+        data.macrodroidUrl = url;
+        localStorage.setItem('luna_macrodroid_url', url);
+        saveData();
+        alert("MacroDroid Webhook URL එක සුරැකින ලදි!");
+    }
+
+    function toggleSmsTargetMode() {
+        let mode = document.getElementById('smsTargetMode').value;
+        let wrap = document.getElementById('smsSinglePartyWrap');
+        if(wrap) wrap.style.display = (mode === 'single') ? 'flex' : 'none';
+        updateSmsRecipientPreview();
+    }
+
+    function getSmsTargets() {
+        let mode = document.getElementById('smsTargetMode').value;
+        if(mode === 'single') {
+            let pid = document.getElementById('smsSingleParty').value;
+            let p = data.parties.find(x => x.id === pid);
+            if(!p || !p.mobile || !p.mobile.trim()) return [];
+            return [{ name: p.name, mobile: p.mobile.trim() }];
+        }
+        return data.parties.filter(p => {
+            if(!p.mobile || !p.mobile.trim()) return false;
+            if(mode === 'all_shops' && p.type !== 'shop') return false;
+            if(mode === 'all_suppliers' && p.type !== 'supplier') return false;
+            return true;
+        }).map(p => ({ name: p.name, mobile: p.mobile.trim() }));
+    }
+
+    function updateSmsRecipientPreview() {
+        let el = document.getElementById('smsRecipientCount');
+        if(!el) return;
+        let targets = getSmsTargets();
+        el.innerText = `වලංගු දුරකථන අංක ගණන: ${targets.length}`;
+    }
+
+    function stopMacrodroidSMS() {
+        smsStopRequested = true;
+    }
+
+    async function sendMacrodroidSMS() {
+        let url = (document.getElementById('macrodroidWebhookUrl').value || '').trim();
+        let msg = (document.getElementById('smsMessageText').value || '').trim();
+        let targets = getSmsTargets();
+
+        if(!url) return alert("කරුණාකර පළමුව MacroDroid Webhook URL එක ඇතුලත් කරන්න!");
+        if(!msg) return alert("කරුණාකර SMS පණිවිඩය ටයිප් කරන්න!");
+        if(targets.length === 0) return alert("වලංගු දුරකථන අංකයක් ඇති පාරිභෝගිකයෙකු හමු නොවිණි!");
+
+        let confirmMsg = targets.length === 1
+            ? `${targets[0].name} (${targets[0].mobile}) වෙත SMS පණිවිඩය යැවීමට අවශ්‍යද?`
+            : `ලියාපදිංචි පාරිභෝගිකයන් ${targets.length} දෙනෙකුට මෙම SMS පණිවිඩය යැවීමට අවශ්‍යද?`;
+        if(!confirm(confirmMsg)) return;
+
+        data.macrodroidUrl = url;
+        localStorage.setItem('luna_macrodroid_url', url);
+
+        smsStopRequested = false;
+        let btnSend = document.getElementById('btnSendMacroSms');
+        let btnStop = document.getElementById('btnStopMacroSms');
+        let statusEl = document.getElementById('smsSendStatus');
+        btnSend.disabled = true;
+        btnStop.style.display = 'inline-block';
+
+        let sentCount = 0;
+        let sep = url.includes('?') ? '&' : '?';
+
+        for(let i = 0; i < targets.length; i++) {
+            if(smsStopRequested) {
+                statusEl.innerHTML = `<span style="color:var(--danger);">⏹ SMS යැවීම නවත්වන ලදි. (${sentCount}/${targets.length} යවන ලදි)</span>`;
+                break;
+            }
+            let t = targets[i];
+            let cleanPhone = t.mobile.replace(/\s+/g, '');
+            let triggerUrl = `${url}${sep}phone=${encodeURIComponent(cleanPhone)}&msg=${encodeURIComponent(msg)}`;
+            statusEl.innerHTML = `<span style="color:var(--primary);">⏳ යවමින් පවතී (${i + 1}/${targets.length}): ${t.name} (${cleanPhone})...</span>`;
+            try {
+                await fetch(triggerUrl, { mode: 'no-cors' });
+                sentCount++;
+            } catch(err) {
+                console.error("MacroDroid SMS error:", err);
+            }
+            if(i < targets.length - 1) {
+                await new Promise(r => setTimeout(r, 2000));
+            }
+        }
+
+        if(!smsStopRequested) {
+            statusEl.innerHTML = `<span style="color:var(--success);">✅ සාර්ථකයි! MacroDroid හරහා SMS ${sentCount}/${targets.length} ක් යැවීමට යොමු කරන ලදි.</span>`;
+        }
+        btnSend.disabled = false;
+        btnStop.style.display = 'none';
+    }
 </script>
 
 <script type="module">
